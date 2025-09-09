@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Golf Swing Injury-Aware Feedback (LBP v1)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a32;
+      --muted: #8aa0c5;
+      --text: #e6eefc;
+      --accent: #6ee7ff;
+      --accent-2: #9bffb0;
+      --warn: #ffd166;
+      --danger: #ff6b6b;
+      --ok: #6bff95;
+      --card: #0f152a;
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background: linear-gradient(120deg, #0b1020, #0b1228 60%, #0a0f1d); color: var(--text); }
+    header { position: sticky; top:0; z-index: 5; backdrop-filter: blur(8px); background: rgba(11,16,32,.75); border-bottom: 1px solid rgba(110,231,255,.2); }
+    header .wrap { display:flex; align-items:center; gap:16px; padding: 14px 18px; max-width:1200px; margin:0 auto; }
+    .logo { display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px; }
+    .logo .dot { width:12px; height:12px; border-radius:99px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .wrap .small { color: var(--muted); font-size: 13px; margin-left:auto; }
+
+    main { max-width:1200px; margin: 20px auto; padding: 0 18px 80px; }
+    .grid { display:grid; grid-template-columns: 360px 1fr; gap: 18px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .panel { background: linear-gradient(180deg, rgba(18,26,50,.9), rgba(15,21,42,.9)); border:1px solid rgba(110,231,255,.12); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .panel .head { padding:16px 16px 6px; border-bottom:1px solid rgba(110,231,255,.12); }
+    .panel .head h2 { margin:0; font-size:18px; }
+    .panel .body { padding: 16px; }
+
+    label { display:block; font-size: 13px; color: var(--muted); margin: 10px 0 8px; }
+    input[type="file"], select, button, input[type="text"], .btn-outline { width:100%; padding: 12px 12px; border-radius: 12px; border: 1px solid rgba(110,231,255,.18); background: #0b1226; color: var(--text); outline: none; }
+    select { background: #0b1226; }
+    .row { display:flex; gap:10px; }
+    .row > * { flex:1; }
+
+    button.primary { background: linear-gradient(90deg, var(--accent), #77ffc8); color:#04121a; border: none; font-weight: 700; letter-spacing:.2px; box-shadow: 0 8px 24px rgba(110,231,255,.25); cursor:pointer; }
+    button.primary:disabled{ opacity:.5; cursor:not-allowed; }
+    .btn-outline { cursor:pointer; background:transparent; }
+
+    .videoWrap { position: relative; background: #070b18; border-radius: 14px; overflow:hidden; border:1px solid rgba(110,231,255,.12); }
+    video, canvas#overlay { width: 100%; display:block; }
+    canvas#overlay { position:absolute; left:0; top:0; pointer-events:none; }
+    .videoBar { display:flex; gap:10px; padding: 10px; border-top:1px solid rgba(110,231,255,.12); background: #0c1328; }
+    .videoBar button { padding:10px 12px; border-radius: 10px; border:1px solid rgba(110,231,255,.18); background:#0b1226; color:var(--text); cursor:pointer; }
+
+    .phases { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+    .phase { background: rgba(13,20,40,.8); border:1px dashed rgba(110,231,255,.25); border-radius: 12px; padding: 10px; min-height: 70px; font-size:12px; color: var(--muted); display:flex; align-items:center; justify-content:center; text-align:center; }
+    .phase.captured { border-style: solid; border-color: var(--accent); color: var(--text); }
+
+    .cards { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 960px) { .cards { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border:1px solid rgba(110,231,255,.12); border-radius: 14px; padding: 14px; }
+    .card h3 { margin: 0 0 10px; font-size: 16px; }
+    .badge { display:inline-flex; align-items:center; gap:6px; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing:.2px; }
+    .danger { background: rgba(255,107,107,.18); color:#ffb3b3; border:1px solid rgba(255,107,107,.45); }
+    .warn { background: rgba(255,209,102,.12); color:#ffe8b1; border:1px solid rgba(255,209,102,.4); }
+    .ok { background: rgba(107,255,149,.12); color:#c3ffd5; border:1px solid rgba(107,255,149,.35); }
+    .meta { color: var(--muted); font-size: 12px; }
+    .list { margin: 8px 0 0 18px; }
+
+    .footnote { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    .refs { margin-top: 14px; font-size: 12px; color: var(--muted); }
+    .divider { height:1px; background: rgba(110,231,255,.1); margin: 12px 0; }
+    .pill { display:inline-flex; padding: 2px 8px; border:1px solid rgba(110,231,255,.3); border-radius: 999px; font-size: 12px; color: var(--muted); }
+
+    .statusbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .status { font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid rgba(110,231,255,.25); color: var(--muted); }
+    .status.ok { color:#c3ffd5; border-color: rgba(107,255,149,.5); }
+    .status.err { color:#ffb3b3; border-color: rgba(255,107,107,.5); }
+    .testlog { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0b1226; border:1px solid rgba(110,231,255,.12); border-radius:10px; padding:10px; font-size:12px; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="logo"><span class="dot"></span> Golf Swing Injury‑Aware Feedback <span class="pill">LBP v1</span></div>
+      <div class="small">Upload → Tag phases → Analyze → Get cues</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <!-- LEFT: Controls -->
+      <section class="panel">
+        <div class="head">
+          <h2>1) Upload & context</h2>
+        </div>
+        <div class="body">
+          <label>Injury focus</label>
+          <select id="injury">
+            <option value="lbp">Low‑Back Pain (supported)</option>
+            <option value="elbow" disabled>Golfer’s Elbow (coming)</option>
+            <option value="wrist" disabled>Wrist/Hand (coming)</option>
+            <option value="knee" disabled>Knee/Hip (coming)</option>
+          </select>
+
+          <label>Swing video (.mp4/.mov, DTL or FO)</label>
+          <input id="file" type="file" accept="video/*" />
+
+          <div class="row">
+            <div>
+              <label>Handedness</label>
+              <select id="handed">
+                <option value="R">Right‑handed</option>
+                <option value="L">Left‑handed</option>
+              </select>
+            </div>
+            <div>
+              <label>Club</label>
+              <select id="club">
+                <option>Driver</option>
+                <option>Mid‑iron</option>
+                <option>Wedge</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Pain side</label>
+              <select id="painSide">
+                <option value="R">Right</option>
+                <option value="L">Left</option>
+                <option value="C">Central / Both</option>
+              </select>
+            </div>
+            <div>
+              <label>Lead‑hip IR (self‑screen)</label>
+              <select id="hipIR">
+                <option value="unknown">Unsure</option>
+                <option value="limited">Feels limited</option>
+                <option value="ok">Feels normal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <label>2) Tag phases (pause video at each phase, then Capture)</label>
+          <div class="phases">
+            <div id="p-address" class="phase">Address <br><small>(before takeaway)</small></div>
+            <div id="p-top" class="phase">Top of backswing</div>
+            <div id="p-impact" class="phase">Impact</div>
+            <div id="p-finish" class="phase">Finish</div>
+          </div>
+
+          <div class="divider"></div>
+          <button id="analyzeBtn" class="primary" disabled>Analyze swing</button>
+          <div class="footnote">This tool provides educational, research‑based guidance and is not a medical diagnosis. If pain persists, consult a clinician.</div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Video & Results -->
+      <section class="panel">
+        <div class="head">
+          <h2>Video & annotations</h2>
+        </div>
+        <div class="body">
+          <div class="videoWrap">
+            <video id="video" controls playsinline webkit-playsinline muted preload="metadata" crossorigin="anonymous" autoplay></video>
+            <canvas id="overlay"></canvas>
+          </div>
+          <div class="videoBar">
+            <button id="capAddress">Capture Address</button>
+            <button id="capTop">Capture Top</button>
+            <button id="capImpact">Capture Impact</button>
+            <button id="capFinish">Capture Finish</button>
+            <button id="toggleOverlay" class="btn-outline">Toggle overlay</button>
+            <button id="demoMode" class="btn-outline">Demo Mode (no video)</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="panel" style="margin-top:18px;">
+      <div class
